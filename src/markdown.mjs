@@ -4,7 +4,8 @@ import { t, color as defaultColor, width as terminalWidth, rule } from './theme.
 
 const UNDECIDED = /^\s*(?:[-*_#>|`~+]+|\d+[.)]?)?$/;
 const HR = /^\s*(?:-{3,}|\*{3,}|_{3,})\s*$/;
-const FENCE = /^\s*(```|~~~)\s*([\w+#.-]*)/;
+const FENCE = /^\s*(`{3,}|~{3,})\s*([\w+#.-]*)/;
+const CLOSE_FENCE = /^\s*(`{3,}|~{3,})[ \t]*$/;
 
 export function markdownStream(write, { styled = defaultColor, indent = '  ', width = terminalWidth } = {}) {
   if (!styled) return { push: text => write(text), end() {} };
@@ -71,7 +72,11 @@ export function markdownStream(write, { styled = defaultColor, indent = '  ', wi
     mode = 'start';
     const fenceMatch = FENCE.exec(source);
     if (fence) {
-      if (fenceMatch && source.trim().startsWith(fence)) { out(indent + t.dim('└' + '─'.repeat(20)) + '\n'); fence = null; return; }
+      // A closing fence uses the same marker, is at least as long as its opener, and has no trailing text.
+      const closeMatch = CLOSE_FENCE.exec(source);
+      if (closeMatch && closeMatch[1][0] === fence[0] && closeMatch[1].length >= fence.length) {
+        out(indent + t.dim('└' + '─'.repeat(20)) + '\n'); fence = null; return;
+      }
       out(indent + t.dim('│ ') + t.text(source) + '\n'); return;
     }
     if (fenceMatch) {

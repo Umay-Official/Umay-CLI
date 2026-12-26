@@ -71,6 +71,27 @@ test('asterisks that are not emphasis stay visible: products, powers, file patte
   assert.equal(render('*italik* ve **kalın** metin, **Ankara**\'nın ***ikisi*** de'), 'italik ve kalın metin, Ankara\'nın ikisi de');
 });
 
+test('nested and fence-like lines stay inside a streamed code block', () => {
+  for (const marker of ['`', '~']) {
+    const other = marker === '`' ? '~~~' : '```';
+    const outer = marker.repeat(4);
+    const nested = marker.repeat(3);
+    const body = ['## Örnek', nested + 'js', 'const n = 1;', nested, outer + ' kod satırı', other, 'son satır'];
+    const source = [outer + 'markdown', ...body, marker.repeat(5) + ' \t', '## Son'].join('\n');
+    for (const chunkSize of [1, 2, 7]) {
+      let out = '';
+      const md = markdownStream(text => { out += text; }, { styled: true, width: () => 100 });
+      for (let i = 0; i < source.length; i += chunkSize) md.push(source.slice(i, i + chunkSize));
+      md.end();
+      assert.match(out, /^ {2}┌─ markdown /);
+      for (const line of body) assert.ok(out.includes('  │ ' + line + '\n'), out);
+      assert.equal(out.split('\n').filter(line => line.startsWith('  ┌─')).length, 1, out);
+      assert.equal(out.split('\n').filter(line => line.startsWith('  └')).length, 1, out);
+      assert.match(out, /└─+\n {2}Son\n$/);
+    }
+  }
+});
+
 test('think tags are routed to reasoning even when split across chunks', () => {
   const shown = [], thought = [];
   const split = thinkSplitter(text => shown.push(text), text => thought.push(text));
